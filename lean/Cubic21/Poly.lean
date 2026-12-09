@@ -146,14 +146,16 @@ def allMonomials (d : Nat) : List (Nat × Nat) :=
   (List.range (d + 1)).foldl (fun acc i =>
     acc ++ (List.range (d + 1 - i)).map (fun j => (i, j))) []
 
-/-- Check that `p` and `r` have equal exact rational coefficients on all monomials up to
-    `max (maxDeg p) (maxDeg r)` (hence identically equal in `Q[x, y]`). -/
-def eqUpTo (p r : Poly2Q) (d : Nat) : Bool :=
-  (allMonomials d).all (fun m => Q.eqB (coeff p m.1 m.2) (coeff r m.1 m.2))
+/-- Normalize a sparse polynomial so every monomial `(i, j)` appears at most once. -/
+def normalize (p : Poly2Q) : Poly2Q :=
+  p.foldl (fun acc t => insertTerm acc t.1 t.2.1 t.2.2) []
 
+/-- Check that `p` and `r` are identically equal in `Q[x, y]` by verifying positive
+    denominators and checking that every collected monomial in `normalize p - r` vanishes. -/
 def eqPoly (p r : Poly2Q) : Bool :=
-  let d := Nat.max (maxDeg p) (maxDeg r)
-  eqUpTo p r d
+  p.all (fun t => Q.posDen t.2.2) &&
+  r.all (fun t => Q.posDen t.2.2) &&
+  (add (normalize p) (neg r)).all (fun t => Q.isZeroB t.2.2)
 
 /-- Check that every term in `p` has positive denominator and total degree `<= d`. -/
 def degLeB (p : Poly2Q) (d : Nat) : Bool :=

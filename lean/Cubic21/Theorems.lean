@@ -1,6 +1,7 @@
 import Cubic21.Witness
 
 set_option maxRecDepth 8192
+set_option maxHeartbeats 2000000
 
 namespace Cubic21
 
