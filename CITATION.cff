@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this witness, independent verifiers, or Lean 4 formalization, please cite it as below."
+title: "An Explicit Planar Cubic Polynomial Vector Field with 21 Strictly Hyperbolic Limit Cycles"
+version: "1.0.0"
+date-released: "2026-12-09"
+license: "MIT"
+repository-code: "https://github.com/ivan-fr/hilbert16-cubic-21-hyperbolic"
+authors:
+  - family-names: "Besevic"
+    given-names: "Ivan"
+    affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0009-0004-4124-1465"
+keywords:
+  - "Hilbert's 16th problem"
+  - "Planar cubic systems"
+  - "Hyperbolic limit cycles"
+  - "Abelian integrals"
+  - "Melnikov function"
+  - "Interval arithmetic"
+  - "FLINT-Arb"
+  - "Arblib.jl"
+  - "mpmath.iv"
+  - "Lean 4"
