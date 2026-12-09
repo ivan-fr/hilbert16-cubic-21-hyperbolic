@@ -1,8 +1,11 @@
 # An Explicit Planar Cubic Polynomial Vector Field with 21 Strictly Hyperbolic Limit Cycles
 
 [![CI Verification](https://github.com/ivan-fr/hilbert16-cubic-21-hyperbolic/actions/workflows/verify.yml/badge.svg)](https://github.com/ivan-fr/hilbert16-cubic-21-hyperbolic/actions/workflows/verify.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25018586.svg)](https://doi.org/10.5281/zenodo.25018586)
 
-**Author:** Ivan Besevic (Independent Researcher, ORCID [0009-0004-4124-1465](https://orcid.org/0009-0004-4124-1465))
+**Author:** Ivan Besevic (Independent Researcher, ORCID [0009-0004-4124-1465](https://orcid.org/0009-0004-4124-1465))  
+**Zenodo Archive:** [10.5281/zenodo.25018586](https://doi.org/10.5281/zenodo.25018586) (Concept DOI: [10.5281/zenodo.25018585](https://doi.org/10.5281/zenodo.25018585))  
+**HexagonMath Preprint:** [`hexagon:2612.00946`](https://hexagonmath.org/2612.00946)
 
 ## Main Result
 
