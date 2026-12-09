@@ -1359,8 +1359,31 @@ function verify_oscillation_cycle(b, H_q::PolyQ, Psi_q::PolyQ, H_arb::Poly2Arb, 
     return (id = cid, kind = "single_well", h_lo = h_tube_lo, h_hi = h_tube_hi, hr_sign = 0)
 end
 
+function export_tubes_json(tubes, out_path::AbstractString, prec::Int)
+    rows = Dict{String, Any}[]
+    for t in tubes
+        lo_f = prevfloat(Float64(t.h_lo))
+        hi_f = nextfloat(Float64(t.h_hi))
+        @assert isfinite(lo_f) && isfinite(hi_f) "Non-finite Float64 tube bound"
+        @assert Arf(lo_f; prec = prec) <= t.h_lo "Lower bound soundness check failed"
+        @assert Arf(hi_f; prec = prec) >= t.h_hi "Upper bound soundness check failed"
+        push!(rows, Dict{String, Any}(
+            "id" => t.id,
+            "kind" => t.kind,
+            "h_lo" => lo_f,
+            "h_hi" => hi_f,
+            "hr_sign" => t.hr_sign,
+        ))
+    end
+    write(out_path, JSON.json(rows))
+    println("  Exported $(length(rows)) certified Julia perturbed-tube bounds -> $out_path")
+end
+
 function verify_pairwise_disjointness_2d(tubes)
     n = length(tubes)
+    @assert n == 21 "Expected 21 certified tubes, got $n"
+    ids = sort([t.id for t in tubes])
+    @assert ids == collect(0:20) "Missing cycle IDs in tubes"
     total_pairs = div(n * (n - 1), 2)
     energy_sep = 0
     branch_sep = 0
@@ -1386,6 +1409,8 @@ function main()
     prec = DEFAULT_PREC
     cycles_arg = nothing
     chunk_arg = nothing
+    export_tubes = nothing
+    check_disjoint = nothing
     skip_conv = false
 
     i = 1
@@ -1398,6 +1423,10 @@ function main()
             cycles_arg = ARGS[i + 1]; i += 2
         elseif ARGS[i] == "--chunk" && i < length(ARGS)
             chunk_arg = ARGS[i + 1]; i += 2
+        elseif ARGS[i] == "--export-tubes" && i < length(ARGS)
+            export_tubes = ARGS[i + 1]; i += 2
+        elseif ARGS[i] == "--check-disjoint" && i < length(ARGS)
+            check_disjoint = ARGS[i + 1]; i += 2
         elseif ARGS[i] == "--skip-convexity"
             skip_conv = true; i += 1
         else
@@ -1410,6 +1439,28 @@ function main()
     @printf("=== Julia Arblib.jl (FLINT-Arb) Verifier (prec=%d bits, D=%d) ===\n", prec, D_TAYLOR)
     H_q, Psi_q, _, _, gamma_q = verify_exact_json_algebra(w)
     println("  [PASS] Exact rational algebra, deg=3, polar identity, bracket disjointness & 21x3 budgets.")
+
+    if check_disjoint !== nothing
+        tubes = NamedTuple[]
+        for (root, _, fnames) in walkdir(check_disjoint)
+            for fn in sort(fnames)
+                if endswith(fn, ".json")
+                    for row in JSON.parsefile(joinpath(root, fn))
+                        push!(tubes, (
+                            id = Int(row["id"]),
+                            kind = string(row["kind"]),
+                            h_lo = Arf(Float64(row["h_lo"]); prec = prec),
+                            h_hi = Arf(Float64(row["h_hi"]); prec = prec),
+                            hr_sign = Int(row["hr_sign"]),
+                        ))
+                    end
+                end
+            end
+        end
+        verify_pairwise_disjointness_2d(tubes)
+        @printf("=== GLOBAL 210/210 JULIA DISJOINTNESS AUDIT PASSED IN %.2fs ===\n", time() - t0)
+        return
+    end
 
     H_arb = Poly2Arb(H_q, prec)
     P_q = poly_mul_q(PolyQ((2, 0) => BigInt(1)//BigInt(1), (0, 2) => BigInt(1)//BigInt(1)), Psi_q)
@@ -1442,6 +1493,9 @@ function main()
         else
             push!(tubes, verify_rotation_cycle(b, h_charts, q_charts, H_arb, P_arb, gamma_q, prec))
         end
+    end
+    if export_tubes !== nothing
+        export_tubes_json(tubes, export_tubes, prec)
     end
     if length(tubes) == n_all
         verify_pairwise_disjointness_2d(tubes)

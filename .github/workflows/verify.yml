@@ -152,7 +152,7 @@ jobs:
         run: python3 scripts/verify_mpmath.py --witness data/witness.json --lean lean/Cubic21/Witness.lean --check-disjoint ci_py_tubes
 
   verify-julia-arb:
-    name: Julia 1.11 Arblib.jl (21/21 Cycles + 210/210 Pairwise Disjointness)
+    name: Julia 1.11 Arblib.jl (21/21 Cycles)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -167,7 +167,36 @@ jobs:
       - name: Instantiate Julia environment
         run: julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
       - name: Independently certify all 21/21 hyperbolic cycles in FLINT-Arb
-        run: julia --project=scripts scripts/verify_arb.jl --witness data/witness.json
+        run: julia --project=scripts scripts/verify_arb.jl --witness data/witness.json --export-tubes julia_tubes_all.json
+      - name: Upload certified Julia perturbed-tube artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: julia-tubes-all
+          path: julia_tubes_all.json
+
+  julia-pairwise-disjointness:
+    name: Julia Global 2D Pairwise Disjointness Audit (210 / 210 Pairs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [verify-julia-arb]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify byte-exact witness SHA-256
+        working-directory: data
+        run: sha256sum -c SHA256SUMS
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.11"
+      - uses: julia-actions/cache@v2
+      - name: Instantiate Julia environment
+        run: julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
+      - name: Download certified Julia perturbed-tube artifact
+        uses: actions/download-artifact@v4
+        with:
+          path: ci_julia_tubes
+          pattern: julia-tubes-*
+      - name: Certify 21/21 cycles & 210/210 strictly 2D-disjoint pairs (Julia + FLINT-Arb)
+        run: julia --project=scripts scripts/verify_arb.jl --witness data/witness.json --check-disjoint ci_julia_tubes
 
   build-paper:
     name: ASCII Audit & LaTeX pdflatex Build
