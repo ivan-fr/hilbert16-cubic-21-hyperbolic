@@ -298,7 +298,14 @@ function verify_convexity(w, H_arb::Poly2Arb, prec::Int)
     c_min_lb = parse_rat(string(w["c_min_convexity_lb_q"]))
     r_a = rat_to_arb(r_a_q, prec)
     r_b = rat_to_arb(r_b_q, prec)
-    r_box = arb_pair(arb_lo(r_a), arb_hi(r_b), prec)
+
+    n_r = 16
+    r_boxes = Vector{Arb}(undef, n_r)
+    for ir in 0:(n_r - 1)
+        ra_q = r_a_q + (r_b_q - r_a_q) * (BigInt(ir) // BigInt(n_r))
+        rb_q = (ir + 1 == n_r) ? r_b_q : r_a_q + (r_b_q - r_a_q) * (BigInt(ir + 1) // BigInt(n_r))
+        r_boxes[ir + 1] = arb_pair(arb_lo(rat_to_arb(ra_q, prec)), arb_hi(rat_to_arb(rb_q, prec)), prec)
+    end
 
     n_th = 1024
     two_pi = Arb(2; prec = prec) * Arb(pi; prec = prec)
@@ -314,13 +321,15 @@ function verify_convexity(w, H_arb::Poly2Arb, prec::Int)
             t0 = two_pi_hi
         end
         th = arb_pair(t0, t1, prec)
-        _, _, hrr, _, _ = eval_polar_jet(H_arb, r_box, th)
+        for rb in r_boxes
+            _, _, hrr, _, _ = eval_polar_jet(H_arb, rb, th)
+            @assert arb_pos(hrr) "H_rr not positive on panel $k"
+            if arb_lo(hrr) < min_hrr; min_hrr = arb_lo(hrr); end
+        end
         _, hr_a, _, _, _ = eval_polar_jet(H_arb, r_a, th)
         _, hr_b, _, _, _ = eval_polar_jet(H_arb, r_b, th)
-        @assert arb_pos(hrr) "H_rr not positive on panel $k"
         @assert arb_neg(hr_a) "H_r(r_a) not negative on panel $k"
         @assert arb_pos(hr_b) "H_r(r_b) not positive on panel $k"
-        if arb_lo(hrr) < min_hrr; min_hrr = arb_lo(hrr); end
         if arb_hi(hr_a) > max_hr_a; max_hr_a = arb_hi(hr_a); end
         if arb_lo(hr_b) < min_hr_b; min_hr_b = arb_lo(hr_b); end
     end
@@ -745,8 +754,13 @@ function certify_rotation_taylor(h_charts::Vector{ChartPolyArb}, q_charts::Vecto
             r_min = r_min, r_max = r_max, panels = panels)
 end
 
-function bound_rot_tube(H_arb::Poly2Arb, P_arb::Poly2Arb, r_lo::Arf, r_hi::Arf, prec::Int, n_theta::Int = 32)
-    r_box = arb_pair(r_lo, r_hi, prec)
+function bound_rot_tube(H_arb::Poly2Arb, P_arb::Poly2Arb, r_lo::Arf, r_hi::Arf, prec::Int, n_theta::Int = 64)
+    n_r = 8
+    r_lo_a, r_hi_a = Arb(r_lo; prec = prec), Arb(r_hi; prec = prec)
+    dr = (r_hi_a - r_lo_a) / Arb(n_r; prec = prec)
+    r_boxes = [arb_pair(arb_lo(r_lo_a + Arb(ir; prec = prec) * dr),
+                        (ir + 1 == n_r) ? r_hi : arb_hi(r_lo_a + Arb(ir + 1; prec = prec) * dr), prec)
+               for ir in 0:(n_r - 1)]
     two_pi_hi = arb_hi(Arb(2; prec = prec) * Arb(pi; prec = prec))
     step = Arb(two_pi_hi; prec = prec) / Arb(n_theta; prec = prec)
     b = [Arf(0; prec = prec) for _ in 1:5]
@@ -755,11 +769,13 @@ function bound_rot_tube(H_arb::Poly2Arb, P_arb::Poly2Arb, r_lo::Arf, r_hi::Arf, 
         t1 = (i + 1 == n_theta) ? two_pi_hi : arb_hi(Arb(i + 1; prec = prec) * step)
         if t0 > two_pi_hi; t0 = two_pi_hi; end
         th = arb_pair(t0, t1, prec)
-        jh = eval_polar_jet(H_arb, r_box, th)
-        jp = eval_polar_jet(P_arb, r_box, th)
-        vals = (arb_mag(jp[1]), arb_mag(jp[2]), arb_mag(jp[3]), arb_mag(jh[2]), arb_mag(jh[3]))
-        for k in 1:5
-            if vals[k] > b[k]; b[k] = vals[k]; end
+        for rb in r_boxes
+            jh = eval_polar_jet(H_arb, rb, th)
+            jp = eval_polar_jet(P_arb, rb, th)
+            vals = (arb_mag(jp[1]), arb_mag(jp[2]), arb_mag(jp[3]), arb_mag(jh[2]), arb_mag(jh[3]))
+            for k in 1:5
+                if vals[k] > b[k]; b[k] = vals[k]; end
+            end
         end
     end
     return b

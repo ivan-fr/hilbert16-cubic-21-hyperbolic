@@ -26,8 +26,12 @@ import sys
 import time
 from fractions import Fraction
 
-import mpmath as mp
-from mpmath import iv
+try:
+    import mpmath as mp
+    from mpmath import iv
+except ImportError:
+    mp = None
+    iv = None
 
 # Working precision: 256 bits (~77 decimal digits) for mpmath.iv
 IV_PREC = 256
