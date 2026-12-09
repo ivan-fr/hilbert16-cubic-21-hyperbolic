@@ -14,18 +14,34 @@ built from a **general non-harmonic quartic Hamiltonian** $H \in \mathbb{Q}[x, y
 
 | Branch | Count | Energy Range $h$ | Certified Property |
 | :--- | :---: | :---: | :--- |
-| Inner rotations ($H_r < 0$) | 9 | $[1.0428, 2.3588]$ | $C^0$ existence + strict $C^1$ hyperbolicity ($f'(h) \neq 1$) |
-| Outer rotations ($H_r > 0$) | 9 | $[1.0428, 2.3555]$ | $C^0$ existence + strict $C^1$ hyperbolicity ($f'(h) \neq 1$) |
-| Far-outer rotations ($H_r > 0$) | 2 | $3.8358$ and $1.2787 \times 10^{16}$ | $C^0$ existence + strict $C^1$ hyperbolicity ($f'(h) \neq 1$) |
-| Single-well oscillation | 1 | $[-1.5204, -1.5194]$ | $C^0$ existence + strict $C^1$ hyperbolicity ($f'(h) \neq 1$) |
-| **Total** | **21** | Pairwise disjoint | **21 / 21 strictly hyperbolic** |
+| Inner rotations ($H_r < 0$) | 9 | $[1.0428, 2.3588]$ | Global $2\pi$-periodic branch gluing + $C^0$ existence + strict $C^1$ hyperbolicity ($f'(h) \neq 1$) |
+| Outer rotations ($H_r > 0$) | 9 | $[1.0428, 2.3555]$ | Global $2\pi$-periodic branch gluing + $C^0$ existence + strict $C^1$ hyperbolicity ($f'(h) \neq 1$) |
+| Far-outer rotations ($H_r > 0$) | 2 | $3.8358$ and $1.2787 \times 10^{16}$ | Global $2\pi$-periodic branch gluing + $C^0$ existence + strict $C^1$ hyperbolicity ($f'(h) \neq 1$) |
+| Single-well oscillation | 1 | $[-1.5204, -1.5194]$ | Parametrized 2D Krawczyk + cap/interior gluing + $C^0$/$C^1$ Grönwall + $\tau_\gamma'(h)$ transfer |
+| **Total** | **21** | Pairwise disjoint | **21 / 21 strictly hyperbolic & 210 / 210 pairwise disjoint in $\mathbb{R}^2$** |
 
 ## Honest Literature Context
 
 - **Certified strictly hyperbolic cubic limit cycles:** Strictly improves the certified hyperbolic cubic lower bound from **16** (Besevic, `hexagon:2612.00592v1`, finite-amplitude hyperbolic cycles) to **21** (**+5 strictly hyperbolic cubic limit cycles**), and exceeds the classical Li-Liu-Yang (2009) lower bound of **13**.
 - **Total isolated cubic limit cycles ($21 < 28$):** Alex Gerko (`hexagon:2612.00823v1`, December 2026) established **28 isolated** cubic limit cycles via radial perturbation of a harmonic quartic Hamiltonian at $\gamma = 10^{-100}$. We explicitly note that **$21 < 28$** in total isolated count and do **not** claim to surpass 28 isolated cycles. Instead, this work contributes two distinct advances:
   1. **Strict $C^1$ hyperbolicity ($f'(h) \neq 1$) across all 21 cycles:** Every cycle is certified with bracket-wide non-vanishing first-order Melnikov derivative ($0 \notin T_i'([h_i^-, h_i^+])$ for `#00..#19`, $0 \notin L'([h_{20}^-, h_{20}^+])$ for `#20`) and explicit $C^1$ Grönwall remainder bounds strictly below $\frac{1}{10}$ of the derivative margin at $\gamma = 10^{-41}$ (whereas Gerko establishes isolation by real-analyticity and leaves hyperbolicity undetermined).
-  2. **Public, independently triple-verified CI archive with a general non-harmonic quartic Hamiltonian:** All rational coefficients, exact polynomial identities, convexity bounds, Melnikov enclosures, and Grönwall transfer inequalities are archived in a single SHA-256-verified JSON witness (`data/witness.json`, SHA-256 `332a2fc35d528f85f830bc6e39a52b784c56be8fc9bd15a5efcc42fc784258a0`) and continuously triple-verified in public GitHub Actions CI.
+  2. **Public, independently triple-verified CI archive with hardened analytical proofs:** All rational coefficients, exact polynomial identities, convexity bounds, global branch gluings, parametrized 2D Krawczyk turning-point enclosures, and Grönwall transfer inequalities are archived with a SHA-256-verified JSON witness (`data/witness.json`, SHA-256 `332a2fc35d528f85f830bc6e39a52b784c56be8fc9bd15a5efcc42fc784258a0`) and continuously triple-verified in public GitHub Actions CI.
+
+## Hardened Analytical & Interval Verification Guarantees
+
+Both independent interval verifiers (`scripts/verify_mpmath.py` and `scripts/verify_arb.jl`) enforce the following hardened checks:
+
+1. **Global Continuity & $2\pi$-Periodicity of All 20 Rotation Branches (`#00..#19`, including Far-Outer `#18, #19`):**
+   - Exact rational panel partitions (`fractions.Fraction` / `Rational{BigInt}`) of $[-1, 1]$ on all 4 rational arctan charts $q_c(t) = J^c(1, t)^\top$ with zero floating-point gap ($t_{c,k}^{\mathrm{right}} = t_{c,k+1}^{\mathrm{left}}$ identically).
+   - Strict interior Interval Newton contraction $N(S_k) \subset \operatorname{int}(S_k)$, $S_k > 0$, and strict radial derivative sign $\sigma_i \partial_s H^{(c)}(S_k, [t_k, t_{k+1}]) > 0$ on every panel (no reliance on the $[0.75, 1.29]$ convexity ring for far-outer `#18, #19`).
+   - Exhaustive **adjacent-panel gluing** at every interior panel boundary $t_{c,k+1}$ and **4-chart seam gluing** at all 4 chart transitions $t = +1 \leftrightarrow t = -1$ (backed by exact $\mathbb{Q}[s]$ verification of $H^{(c)}(s, +1) = H^{((c+1)\bmod 4)}(s, -1)$), plus anchor gluing tying $h_i^-, h_i^+, h_i^{\mathrm{mid}}$ evaluations to the full-bracket branch $[h_i^-, h_i^+]$.
+2. **Parametrized 2D Krawczyk Over Full Energy Sub-Intervals & Gluing for Oscillation `#20`:**
+   - Turning points $(\theta_L(h), r_L(h))$ and $(\theta_R(h), r_R(h))$ are enclosed directly over each **full energy sub-interval** $H_m = [h_m, h_{m+1}]$ via parametrized 2D Krawczyk contraction $K(B; H_m) \subset \operatorname{int}(B)$ AND $\|I - Y\,DG(B)\|_\infty < 1$ (no endpoint-hull shortcut).
+   - Turning-point boxes are glued across every energy interface $h_{m+1}$ ($m = 0, \dots, 6$) and endpoints $h_{20}^-, h_{20}^+$ via 2D Krawczyk uniqueness boxes; interior branches $r_\pm(h, \theta)$ on exact dyadic rational panels are glued panel-to-panel and to both singularity-free $r$-variable end caps ($H_{rr} > 0$, strictly signed $H_\theta$).
+3. **Complete Time-Domain Grönwall, Tube Invariance, Transversality & Perturbed Return-Time Derivative Transfer (`#20`):**
+   - Certifies uniform transversality $\dot{\theta}_\gamma = \dot{\theta}_0 = H_r / r \ge \omega_{\min} > 0$ (zero $\gamma$-error because the perturbation is purely radial) on a 2D return window $W_{\mathrm{sec}}$ around $\Sigma_{20}$, strict separation of the inner branch from $W_{\mathrm{sec}}$, convex ball containment inside the padded tube $U_{20}$ and $W_{\mathrm{sec}}$, unique $C^1$ first-return time $\tau_\gamma(h) \in (\tau_0(h) - \delta_\tau, \tau_0(h) + \delta_\tau)$, variational Grönwall bounds on $\partial_h Z_\gamma$, and the complete 4-term $C^1$ remainder bound explicitly incorporating $|\tau_\gamma'(h) - \tau_0'(h)| \le K_{\tau'}\gamma$.
+4. **Zero-Float-Rounding Interval Hygiene:**
+   - Every panel endpoint, envelope, derivative norm, Lipschitz/Grönwall constant, and exact rational Lean threshold comparison is evaluated strictly in outward-rounded directed interval/ball arithmetic (`mpmath.iv` / `Arblib.jl`); scalar/floating-point seeds and approximate inverse Jacobians act strictly as untrusted hints validated solely by rigorous interval contraction.
 
 ## Triple-Verification Architecture
 
@@ -36,11 +52,10 @@ Every claim is independently checked across three completely separate verificati
    - Proves 10 theorems (`lean/Cubic21/Theorems.lean`): exact perturbation $\gamma = 10^{-41}$, exact cubic vector field expansion $P_{\mathrm{vf}} = -H_y + \gamma x\Psi$, $Q_{\mathrm{vf}} = H_x + \gamma y\Psi$, exact cubic degree ($\deg P_{\mathrm{vf}} = \deg Q_{\mathrm{vf}} = 3$), exact algebraic polar energy identity $H_x P_{\mathrm{vf}} + H_y Q_{\mathrm{vf}} = \gamma\Psi(x H_x + y H_y)$ over $\mathbb{Q}[x, y]$, exact count (`9 + 9 + 2 + 1 = 21`) and strict pairwise disjointness/ordering of all brackets, and all **42** exact rational $C^0$/$C^1$ Grönwall transfer-budget inequalities plus **21** tube-validity inequalities at $\gamma = 10^{-41}$.
    - `lean/Audit.lean` runs `#print axioms` on all 10 theorems and CI enforces that every theorem depends strictly on subsets of `[propext, Classical.choice, Quot.sound]`.
 2. **Standalone Python `mpmath.iv` Outward-Rounded Interval Verifier (`scripts/verify_mpmath.py`):**
-   - Strict endpoint comparisons (never `bool(a > b)` on `mpmath.iv` intervals).
-   - Verifies exact Lean-to-JSON rational coefficient equality across $H$ (15 terms), $\Psi$ (6 terms), $P_{\mathrm{vf}}$ (10 terms), $Q_{\mathrm{vf}}$ (10 terms), $\gamma$, and all 21 brackets + 105 rational budget entries.
-   - Independently certifies global radial convexity ($H_{rr} \ge 1.962 > 1.75$ on $r \in [0.75, 1.29]$), all 20 rotation cycles on the 4 exact rational arctan charts (zero trigonometry, degree-18 Taylor-jet quadrature), the single-well oscillation cycle (`#20`) via 2D Krawczyk turning-point enclosures, singularity-free $r$-variable end caps, exact period $\tau(h) = \frac{1}{2} L'_{\Psi \equiv 1}(h)$, and time-parameterized $C^0$/$C^1$ Grönwall + variational bounds, plus a dedicated CI job (`python-pairwise-disjointness`) certifying all $\binom{21}{2} = 210$ perturbed 2D orbit-tube pairs strictly disjoint in $\mathbb{R}^2$.
+   - Strict endpoint comparisons (never `bool(a > b)` on `mpmath.iv` intervals), exact `Fraction` panel partitions, and Lean-to-JSON byte-exact rational verification across $H$ (15 terms), $\Psi$ (6 terms), $P_{\mathrm{vf}}$ (10 terms), $Q_{\mathrm{vf}}$ (10 terms), $\gamma$, and all 21 brackets + 105 rational budget entries.
+   - Certifies global radial convexity ($H_{rr} \ge 1.962 > 1.75$), all 20 rotation cycles (degree-18 Taylor-jet arctan charts + panel/4-chart/anchor gluing), single-well oscillation `#20` (parametrized 2D Krawczyk + gluing + $r$-caps + complete time-domain Grönwall + $\tau_\gamma'(h)$ transfer), and all $\binom{21}{2} = 210$ perturbed 2D orbit-tube pairwise separations in $\mathbb{R}^2$.
 3. **Standalone Julia 1.11 `Arblib.jl` / FLINT-Arb Cross-Verifier (`scripts/verify_arb.jl`):**
-   - Independently verifies exact JSON rational algebra, global radial convexity, all 21/21 hyperbolic cycles (degree-20 Taylor-jet arctan charts for `#00..#19`, $r$-variable end caps + time-domain Grönwall for `#20`), and all $\binom{21}{2} = 210$ perturbed 2D orbit-tube pairwise disjointness checks in 384-bit FLINT-Arb ball arithmetic using strict `Arf` endpoint predicates.
+   - Independently cross-verifies exact JSON rational algebra, exact $\mathbb{Q}[s]$ 4-chart seam identities, global radial convexity, all 21/21 hyperbolic cycles (degree-20 Taylor-jet arctan charts + full gluing for `#00..#19`, parametrized 2D Krawczyk + gluing + complete time-domain Grönwall + $\tau_\gamma'(h)$ transfer for `#20`), and all $\binom{21}{2} = 210$ perturbed 2D orbit-tube pairwise separations in 384-bit FLINT-Arb ball arithmetic using strict `Arf` endpoint predicates.
 
 ## Repository Layout
 
