@@ -1,5 +1,7 @@
 import Cubic21.Witness
 
+set_option maxRecDepth 8192
+
 namespace Cubic21
 
 /-- Helper: strict chain ordering `b_0.hHi < b_1.hLo < b_1.hHi < ...` for a list of brackets. -/

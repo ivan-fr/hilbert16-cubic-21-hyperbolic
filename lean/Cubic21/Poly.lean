@@ -106,7 +106,17 @@ def coeff (p : Poly2Q) (i j : Nat) : Q :=
 def neg (p : Poly2Q) : Poly2Q :=
   p.map (fun t => (t.1, t.2.1, Q.neg t.2.2))
 
-def add (p r : Poly2Q) : Poly2Q := p ++ r
+/-- Insert and combine a monomial term `(i, j, c)` into a sparse polynomial. -/
+def insertTerm (p : Poly2Q) (i j : Nat) (c : Q) : Poly2Q :=
+  if c.num == 0 then p
+  else match p with
+  | [] => [(i, j, c)]
+  | (i0, j0, c0) :: rest =>
+      if i0 == i && j0 == j then (i0, j0, Q.add c0 c) :: rest
+      else (i0, j0, c0) :: insertTerm rest i j c
+
+def add (p r : Poly2Q) : Poly2Q :=
+  r.foldl (fun acc t => insertTerm acc t.1 t.2.1 t.2.2) p
 
 def scale (c : Q) (p : Poly2Q) : Poly2Q :=
   p.map (fun t => (t.1, t.2.1, Q.mul c t.2.2))
@@ -125,7 +135,7 @@ def dy (p : Poly2Q) : Poly2Q :=
     else some (t.1, t.2.1 - 1, Q.scaleNat t.2.1 t.2.2))
 
 def mul (p r : Poly2Q) : Poly2Q :=
-  p.foldl (fun acc t => acc ++ mulMono t.1 t.2.1 t.2.2 r) []
+  p.foldl (fun acc t => add acc (mulMono t.1 t.2.1 t.2.2 r)) []
 
 /-- Maximum total degree `i + j` appearing syntactically in `p`. -/
 def maxDeg (p : Poly2Q) : Nat :=
