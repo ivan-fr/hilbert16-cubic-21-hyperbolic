@@ -889,6 +889,10 @@ def verify_rotation_cycle(w, b, h_charts, q_charts, H_iv, P_iv, gamma_q):
         f"  [PASS] #{cid:02d} {kind:18s} | eps={float(eps_c0):.3e} del'={float(delta_c1):.3e} | "
         f"C0={float(c_rem_0):.2e} C1={float(c_rem_1):.2e} | panels={panels}"
     )
+    dh_act = two_pi_iv * gamma_iv * m_p_iv
+    h_tube_lo = lo(h_lo_iv - dh_act)
+    h_tube_hi = hi(h_hi_iv + dh_act)
+    return {"id": cid, "kind": kind, "h_lo": h_tube_lo, "h_hi": h_tube_hi, "hr_sign": 1 if outer else -1}
 
 
 # ---------------------------------------------------------------------------
@@ -1262,7 +1266,7 @@ def bound_osc_c0_c1(H_q, Psi_q, r_lo, r_hi, th_lo, th_hi, m_hr_sec, tau_max):
     g3 = lo(iv_pt("0.5") / iv_pt(max(l_x1, mp.mpf(1))))
     g4 = lo(iv_pt(denom_sec) * iv_pt("0.25") / iv_pt(max(m_x1, mp.mpf(1))))
     gamma_tube = min(g1, g2, g3, g4)
-    return c_rem_0, c_rem_1, gamma_tube
+    return c_rem_0, c_rem_1, gamma_tube, m_q, t_cap
 
 
 def verify_oscillation_cycle(w, b, H_q, Psi_q, H_iv, P_iv, gamma_q):
@@ -1329,7 +1333,7 @@ def verify_oscillation_cycle(w, b, H_q, Psi_q, H_iv, P_iv, gamma_q):
     r_box_hi = r_osc_hi + mp.mpf("0.04")
     th_box_lo = th_osc_lo - mp.mpf("0.04")
     th_box_hi = th_osc_hi + mp.mpf("0.04")
-    c_rem_0, c_rem_1, gamma_tube = bound_osc_c0_c1(
+    c_rem_0, c_rem_1, gamma_tube, m_q, t_cap = bound_osc_c0_c1(
         H_q, Psi_q, r_box_lo, r_box_hi, th_box_lo, th_box_hi, m_hr_sec, tau_max
     )
 
@@ -1355,7 +1359,52 @@ def verify_oscillation_cycle(w, b, H_q, Psi_q, H_iv, P_iv, gamma_q):
         f"  [PASS] #{cid:02d} single_well        | eps={float(eps_c0):.3e} del'={float(delta_c1):.3e} | "
         f"tau<={float(tau_max):.4f} C0={float(c_rem_0):.2e} C1={float(c_rem_1):.2e}"
     )
+    dh_act = iv_pt(t_cap) * gamma_iv * iv_pt(m_q)
+    h_tube_lo = lo(h_lo_iv - dh_act)
+    h_tube_hi = hi(h_hi_iv + dh_act)
     set_prec(old_prec)
+    return {"id": cid, "kind": "single_well", "h_lo": h_tube_lo, "h_hi": h_tube_hi, "hr_sign": 0}
+
+
+def export_tubes_json(tubes, out_path):
+    # Pad outward by 1e-25 when serializing decimal strings so reloaded interval strictly encloses [h_lo, h_hi]
+    rows = []
+    for t in tubes:
+        pad = max(abs(t["h_lo"]), abs(t["h_hi"]), mp.mpf(1)) * mp.mpf("1e-25")
+        rows.append({
+            "id": t["id"],
+            "kind": t["kind"],
+            "h_lo": mp.nstr(t["h_lo"] - pad, 45),
+            "h_hi": mp.nstr(t["h_hi"] + pad, 45),
+            "hr_sign": t["hr_sign"],
+        })
+    with open(out_path, "w", encoding="ascii") as f:
+        json.dump(rows, f, indent=2, ensure_ascii=True)
+        f.write("\n")
+
+
+def verify_pairwise_disjointness_2d(tubes):
+    n = len(tubes)
+    assert n == 21, f"Expected 21 certified tubes for disjointness audit, got {n}"
+    ids = sorted(t["id"] for t in tubes)
+    assert ids == list(range(21)), f"Missing cycle IDs in tubes: {ids}"
+    total_pairs = n * (n - 1) // 2
+    energy_sep = 0
+    branch_sep = 0
+    for a in range(n):
+        for b in range(a + 1, n):
+            ta, tb = tubes[a], tubes[b]
+            e_disj = (ta["h_hi"] < tb["h_lo"]) or (tb["h_hi"] < ta["h_lo"])
+            b_disj = (ta["hr_sign"] != 0) and (tb["hr_sign"] != 0) and (ta["hr_sign"] == -tb["hr_sign"])
+            assert e_disj or b_disj, f"Pair (#{ta['id']}, #{tb['id']}) NOT separated in R^2!"
+            if e_disj:
+                energy_sep += 1
+            else:
+                branch_sep += 1
+    print(
+        f"  [PASS] Global 2D pairwise disjointness: {total_pairs} / {total_pairs} unordered pairs "
+        f"strictly disjoint ({energy_sep} energy-separated, {branch_sep} opposite-Hr-branch-separated)."
+    )
 
 
 def main():
@@ -1366,6 +1415,8 @@ def main():
     ap.add_argument("--skip-convexity", action="store_true")
     ap.add_argument("--cycles", default=None, help="Comma-separated cycle IDs (0..20)")
     ap.add_argument("--chunk", default=None, help="Chunk index/total, e.g. 0/4")
+    ap.add_argument("--export-tubes", default=None, help="Export certified perturbed energy tubes to JSON")
+    ap.add_argument("--check-disjoint", default=None, help="Directory of exported tube JSONs for 210/210 audit")
     ap.add_argument("--prec", type=int, default=IV_PREC)
     args = ap.parse_args()
 
@@ -1378,6 +1429,23 @@ def main():
 
     if not args.skip_lean and os.path.exists(args.lean):
         verify_lean_match(w, args.lean)
+
+    if args.check_disjoint is not None:
+        tubes = []
+        for root, _, files in os.walk(args.check_disjoint):
+            for fn in sorted(files):
+                if fn.endswith(".json"):
+                    for row in json.load(open(os.path.join(root, fn), "r", encoding="ascii")):
+                        tubes.append({
+                            "id": int(row["id"]),
+                            "kind": row["kind"],
+                            "h_lo": lo(iv.mpf(row["h_lo"])),
+                            "h_hi": hi(iv.mpf(row["h_hi"])),
+                            "hr_sign": int(row["hr_sign"]),
+                        })
+        verify_pairwise_disjointness_2d(tubes)
+        print(f"=== GLOBAL 210/210 DISJOINTNESS AUDIT PASSED IN {time.time() - t0:.2f}s ===")
+        return
 
     H_iv = Poly2Iv(H_q)
     P_iv = Poly2Iv(build_p_radial_q(Psi_q))
@@ -1398,12 +1466,18 @@ def main():
     else:
         sel = all_ids
 
+    tubes = []
     for cid in sel:
         b = w["brackets"][cid]
         if b["kind"] == "single_well":
-            verify_oscillation_cycle(w, b, H_q, Psi_q, H_iv, P_iv, gamma_q)
+            tubes.append(verify_oscillation_cycle(w, b, H_q, Psi_q, H_iv, P_iv, gamma_q))
         else:
-            verify_rotation_cycle(w, b, h_charts, q_charts, H_iv, P_iv, gamma_q)
+            tubes.append(verify_rotation_cycle(w, b, h_charts, q_charts, H_iv, P_iv, gamma_q))
+
+    if args.export_tubes is not None:
+        export_tubes_json(tubes, args.export_tubes)
+    if len(tubes) == len(all_ids):
+        verify_pairwise_disjointness_2d(tubes)
 
     print(f"=== ALL {len(sel)} SELECTED CYCLES PASSED IN {time.time() - t0:.2f}s ===")
 

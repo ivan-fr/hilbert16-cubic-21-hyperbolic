@@ -116,13 +116,43 @@ jobs:
       - name: Certify cycle ${{ matrix.cycle }} in outward-rounded mpmath.iv
         run: |
           if [ "${{ matrix.cycle }}" = "0" ]; then
-            python3 scripts/verify_mpmath.py --witness data/witness.json --lean lean/Cubic21/Witness.lean --cycles "${{ matrix.cycle }}"
+            python3 scripts/verify_mpmath.py --witness data/witness.json --lean lean/Cubic21/Witness.lean --cycles "${{ matrix.cycle }}" --export-tubes "py_tube_${{ matrix.cycle }}.json"
           else
-            python3 scripts/verify_mpmath.py --witness data/witness.json --lean lean/Cubic21/Witness.lean --skip-convexity --cycles "${{ matrix.cycle }}"
+            python3 scripts/verify_mpmath.py --witness data/witness.json --lean lean/Cubic21/Witness.lean --skip-convexity --cycles "${{ matrix.cycle }}" --export-tubes "py_tube_${{ matrix.cycle }}.json"
           fi
+      - name: Upload certified Python perturbed-tube artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: py-tube-${{ matrix.cycle }}
+          path: py_tube_${{ matrix.cycle }}.json
+
+  python-pairwise-disjointness:
+    name: Python Global 2D Pairwise Disjointness Audit (210 / 210 Pairs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [verify-mpmath]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify byte-exact witness SHA-256
+        working-directory: data
+        run: sha256sum -c SHA256SUMS
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: scripts/requirements.txt
+      - name: Install mpmath
+        run: pip install -r scripts/requirements.txt
+      - name: Download all 21 certified Python perturbed-tube artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ci_py_tubes
+          pattern: py-tube-*
+      - name: Certify 21/21 cycles & 210/210 strictly 2D-disjoint pairs (Python mpmath.iv)
+        run: python3 scripts/verify_mpmath.py --witness data/witness.json --lean lean/Cubic21/Witness.lean --check-disjoint ci_py_tubes
 
   verify-julia-arb:
-    name: Julia 1.11 Arblib.jl (FLINT-Arb, all 21/21 cycles)
+    name: Julia 1.11 Arblib.jl (21/21 Cycles + 210/210 Pairwise Disjointness)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

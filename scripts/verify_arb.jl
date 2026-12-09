@@ -873,6 +873,10 @@ function verify_rotation_cycle(b, h_charts, q_charts, H_arb, P_arb, gamma_q, pre
     panels = c_lo.panels + c_hi.panels + c_mid.panels + c_br.panels
     @printf("  [PASS] #%02d %-18s | eps=%.3e del'=%.3e | C0=%.2e C1=%.2e | panels=%d\n",
             cid, kind, Float64(eps_c0), Float64(delta_c1), Float64(c_rem_0), Float64(c_rem_1), panels)
+    dh_act = two_pi_iv * gamma_iv * m_p_iv
+    h_tube_lo = arb_lo(h_lo_iv - dh_act)
+    h_tube_hi = arb_hi(h_hi_iv + dh_act)
+    return (id = cid, kind = kind, h_lo = h_tube_lo, h_hi = h_tube_hi, hr_sign = outer ? 1 : -1)
 end
 
 # =============================================================================
@@ -1263,7 +1267,7 @@ function bound_osc_c0_c1(H_q::PolyQ, Psi_q::PolyQ, r_lo::Arf, r_hi::Arf,
     g3 = arb_lo(Arb(0.5; prec = prec) / Arb(max(l_x1, one_f); prec = prec))
     g4 = arb_lo(Arb(denom_sec; prec = prec) * Arb(0.25; prec = prec) / Arb(max(m_x1, one_f); prec = prec))
     gamma_tube = min(g1, g2, g3, g4)
-    return (c_rem_0, c_rem_1, gamma_tube)
+    return (c_rem_0, c_rem_1, gamma_tube, m_q, t_cap)
 end
 
 function verify_oscillation_cycle(b, H_q::PolyQ, Psi_q::PolyQ, H_arb::Poly2Arb, P_arb::Poly2Arb, gamma_q, prec::Int)
@@ -1327,7 +1331,7 @@ function verify_oscillation_cycle(b, H_q::PolyQ, Psi_q::PolyQ, H_arb::Poly2Arb, 
     r_box_hi = arb_hi(Arb(r_osc_hi; prec = prec) + pad_b)
     th_box_lo = arb_lo(Arb(th_osc_lo; prec = prec) - pad_b)
     th_box_hi = arb_hi(Arb(th_osc_hi; prec = prec) + pad_b)
-    c_rem_0, c_rem_1, gamma_tube = bound_osc_c0_c1(H_q, Psi_q, r_box_lo, r_box_hi, th_box_lo, th_box_hi, m_hr_sec, tau_max, prec)
+    c_rem_0, c_rem_1, gamma_tube, m_q, t_cap = bound_osc_c0_c1(H_q, Psi_q, r_box_lo, r_box_hi, th_box_lo, th_box_hi, m_hr_sec, tau_max, prec)
 
     bq = b["budget_q"]
     eps_lb = arb_hi(rat_to_arb(parse_rat(string(bq["eps_c0_lb"])), prec))
@@ -1349,6 +1353,32 @@ function verify_oscillation_cycle(b, H_q::PolyQ, Psi_q::PolyQ, H_arb::Poly2Arb, 
 
     @printf("  [PASS] #%02d single_well        | eps=%.3e del'=%.3e | tau<=%.4f C0=%.2e C1=%.2e\n",
             cid, Float64(eps_c0), Float64(delta_c1), Float64(tau_max), Float64(c_rem_0), Float64(c_rem_1))
+    dh_act = Arb(t_cap; prec = prec) * gamma_iv * Arb(m_q; prec = prec)
+    h_tube_lo = arb_lo(h_lo_iv - dh_act)
+    h_tube_hi = arb_hi(h_hi_iv + dh_act)
+    return (id = cid, kind = "single_well", h_lo = h_tube_lo, h_hi = h_tube_hi, hr_sign = 0)
+end
+
+function verify_pairwise_disjointness_2d(tubes)
+    n = length(tubes)
+    total_pairs = div(n * (n - 1), 2)
+    energy_sep = 0
+    branch_sep = 0
+    for a in 1:n
+        for b in (a + 1):n
+            ta, tb = tubes[a], tubes[b]
+            e_disj = (ta.h_hi < tb.h_lo) || (tb.h_hi < ta.h_lo)
+            b_disj = (ta.hr_sign != 0) && (tb.hr_sign != 0) && (ta.hr_sign == -tb.hr_sign)
+            @assert e_disj || b_disj "Pair (#$(ta.id), #$(tb.id)) NOT separated in R^2!"
+            if e_disj
+                energy_sep += 1
+            else
+                branch_sep += 1
+            end
+        end
+    end
+    @printf("  [PASS] Global 2D pairwise disjointness: %d / %d unordered pairs strictly disjoint (%d energy-separated, %d opposite-Hr-branch-separated).\n",
+            total_pairs, total_pairs, energy_sep, branch_sep)
 end
 
 function main()
@@ -1404,13 +1434,17 @@ function main()
         all_ids
     end
 
+    tubes = NamedTuple[]
     for cid in sel
         b = w["brackets"][cid + 1]
         if string(b["kind"]) == "single_well"
-            verify_oscillation_cycle(b, H_q, Psi_q, H_arb, P_arb, gamma_q, prec)
+            push!(tubes, verify_oscillation_cycle(b, H_q, Psi_q, H_arb, P_arb, gamma_q, prec))
         else
-            verify_rotation_cycle(b, h_charts, q_charts, H_arb, P_arb, gamma_q, prec)
+            push!(tubes, verify_rotation_cycle(b, h_charts, q_charts, H_arb, P_arb, gamma_q, prec))
         end
+    end
+    if length(tubes) == n_all
+        verify_pairwise_disjointness_2d(tubes)
     end
     @printf("=== ALL %d SELECTED CYCLES PASSED IN %.2fs ===\n", length(sel), time() - t0)
 end
